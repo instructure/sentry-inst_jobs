@@ -10,32 +10,41 @@ module Sentry
 
       callbacks do |lifecycle|
         lifecycle.around(:invoke_job) do |job, *args, &block|
-          next block.call(job, *args) unless Sentry.initialized?
+          record(job, *args, &block)
+        end
+      end
 
-          Sentry.with_scope do |scope|
-            contexts = generate_contexts(job)
-            scope.set_transaction_name(contexts.dig(INST_JOBS_CONTEXT_KEY, :job_class), source: :task)
-            scope.set_contexts(**contexts)
-            scope.set_tags("inst_jobs.queue" => job.queue, "inst_jobs.id" => job.id.to_s)
+      # Runs the job in its own scope and transaction, capturing its errors.
+      #
+      # @param job [Delayed::Job]
+      # @return [Object] the block's result
+      def self.record(job, *args, &block)
+        return block.call(job, *args) unless Sentry.initialized?
 
-            transaction = Sentry.start_transaction(name: scope.transaction_name, source: scope.transaction_source, op: OP_NAME)
-            scope.set_span(transaction) if transaction
+        Sentry.with_scope do |scope|
+          contexts = generate_contexts(job)
+          scope.set_transaction_name(contexts.dig(INST_JOBS_CONTEXT_KEY, :job_class), source: :task)
+          scope.set_contexts(**contexts)
+          scope.set_tags("inst_jobs.queue" => job.queue, "inst_jobs.id" => job.id.to_s)
 
-            begin
-              block.call(job, *args)
+          transaction = Sentry.start_transaction(name: scope.transaction_name, source: scope.transaction_source, op: OP_NAME)
+          scope.set_span(transaction) if transaction
 
-              finish_transaction(transaction, 200)
-            rescue Exception => e
-              capture_exception(e, job)
-              finish_transaction(transaction, 500)
-              raise
-            end
+          begin
+            block.call(job, *args)
+
+            finish_transaction(transaction, 200)
+          rescue Exception => e
+            capture_exception(e, job)
+            finish_transaction(transaction, 500)
+            raise
           end
         end
       end
 
       def self.generate_contexts(job)
         context = {}
+        collect_arguments = Sentry.configuration.data_collection.queues
 
         context[INST_JOBS_CONTEXT_KEY] = {
           id: job.id.to_s,
@@ -47,12 +56,12 @@ module Sentry
           queue: job.queue,
           created_at: job.created_at,
           last_error: job.last_error&.byteslice(0..1000),
-          handler: job.handler&.byteslice(0..1000),
           job_class: compute_job_class(job.payload_object),
           tag: job.tag,
           strand: job.strand,
           singleton: job.singleton,
         }
+        context[INST_JOBS_CONTEXT_KEY][:handler] = job.handler&.byteslice(0..1000) if collect_arguments
 
         context
       end

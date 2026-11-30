@@ -162,6 +162,24 @@ RSpec.describe Sentry::InstJobs do
     end
   end
 
+  context "job handler (arguments)" do
+    def handler_in_context
+      Post.new.delay.report
+      Delayed::Backend::ActiveRecord::Job.last.invoke_job
+      transport.events.last.to_h[:contexts][:"Inst-Jobs"]
+    end
+
+    it "omits the handler by default" do
+      expect(handler_in_context).not_to have_key(:handler)
+    end
+
+    it "includes the handler when data_collection.queues is true" do
+      perform_basic_setup { |config| config.data_collection.queues = true }
+
+      expect(handler_in_context).to have_key(:handler)
+    end
+  end
+
   context ".compute_job_class" do
     it 'returns the class and method name for a delayed instance method call' do
       Post.new.delay.do_nothing

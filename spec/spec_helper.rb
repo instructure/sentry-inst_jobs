@@ -43,7 +43,8 @@ connection_config = {
 }
 
 ActiveRecord::Base.establish_connection(connection_config.merge(database: "postgres"))
-# ActiveRecord::Base.logger = Logger.new(STDOUT)
+# inst-jobs (>= 3.5) logs job creation via ActiveRecord::Base.logger, which is nil by default
+ActiveRecord::Base.logger = Logger.new(nil)
 
 def build_exception
   1 / 0

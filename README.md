@@ -19,3 +19,7 @@ gem "sentry-inst_jobs"
 ```
 
 Then you're all set! `sentry-inst_jobs` will automatically insert a custom middleware and error handler to capture exceptions from your workers!
+
+## Job arguments
+
+The job's `handler` (which includes its arguments) is only attached to the `Inst-Jobs` context when `config.data_collection.queues` is true. sentry-ruby 7.x turns this off by default unless you opt in to PII collection, so set `config.data_collection.queues = true` if you want it.

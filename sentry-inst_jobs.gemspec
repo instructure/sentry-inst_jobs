@@ -10,9 +10,9 @@ Gem::Specification.new do |spec|
   spec.homepage = "https://github.com/instructure/sentry-inst_jobs"
 
   spec.platform = Gem::Platform::RUBY
-  spec.required_ruby_version = '>= 3.1.0'
+  spec.required_ruby_version = '>= 3.2'
   spec.extra_rdoc_files = %w[README.md LICENSE]
-  spec.files = `git ls-files | grep -Ev '^(spec|benchmarks|examples)'`.split("\n")
+  spec.files = Dir["{lib}/**/*"] + ["README.md", "LICENSE"]
 
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = spec.homepage
@@ -22,6 +22,6 @@ Gem::Specification.new do |spec|
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "sentry-ruby", "~> 6.0"
+  spec.add_dependency "sentry-ruby", "~> 7.3"
   spec.add_dependency "inst-jobs", "~> 3.0"
 end
